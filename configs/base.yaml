@@ -1,0 +1,31 @@
+# Base configuration shared by all experiments. Other configs use `extends: base.yaml`.
+# Values marked PLACEHOLDER are replaced by calibration/results.json in Phase 5.
+
+slo:
+  p95_latency_ms: 500          # Fixed in eval/PREREGISTRATION.md. Do not change after Phase 1.
+  window_s: 1                  # p95 is computed per 1-second window
+
+kafka:
+  partitions: 12               # P, the main-experiment value
+  topic: events
+
+consumer:
+  processing_cost_ms: 1.0      # simulated CPU busy-loop per event
+  capacity_eps: 1000           # PLACEHOLDER c: replaced by calibrated value
+  startup_delay_s: 5.0         # PLACEHOLDER: replaced by measured value
+  rebalance_delay_s: 3.0       # PLACEHOLDER: replaced by measured value
+  n_min: 1
+
+controller:
+  decision_interval_s: 5.0
+  coverage: 0.9                # 1 - delta for conformal intervals
+  hysteresis_k: 3
+  drain_window_s: 30.0
+  cost:
+    alpha: 1.0                 # SLO-violation penalty weight
+    beta: 0.05                 # resource weight (per consumer)
+    gamma: 0.2                 # scaling-overhead weight (per |dN|)
+
+run:
+  warmup_s: 60                 # excluded from all metrics
+  seed: 0

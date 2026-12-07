@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Raw experiment outputs (one folder per run id) are not committed.
+results/*
+!results/.gitkeep
+
+.env
+.DS_Store
