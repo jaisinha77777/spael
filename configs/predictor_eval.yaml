@@ -23,5 +23,9 @@ traces:
   - {name: ramp, type: ramp}
   - {name: burst_precursor, type: burst}
   - {name: burst_step, type: burst, overrides: {precursor_s: 0}}
+  # Rise-time factor (Deviations log, 2026-12-08): no precursor, finite rise time.
+  - {name: burst_rise15, type: burst, overrides: {precursor_s: 0, rise_s: 15}}
+  - {name: burst_rise30, type: burst, overrides: {precursor_s: 0, rise_s: 30}}
+  - {name: burst_rise60, type: burst, overrides: {precursor_s: 0, rise_s: 60}}
   - {name: periodic, type: periodic}
   - {name: multi_burst, type: multi_burst}

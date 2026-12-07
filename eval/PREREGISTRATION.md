@@ -125,4 +125,25 @@ fails a criterion on some trace type, the report says so for that trace type.
 
 ## Deviations log
 
-_None yet._
+### D1 (2026-12-08): add burst rise time as a grid factor; add onset-window forecast metrics
+
+*Made before any simulator or testbed policy run.*
+
+**What changed.**
+1. Burst **rise time** `rise_s ∈ {0, 15, 30, 60}` s (with no precursor) becomes a factor of
+   the experiment grid, alongside the existing precursor variant (`precursor_s = 60`,
+   `rise_s = 0`).
+2. Onset-window forecast metrics are added as **secondary, descriptive** metrics:
+   `onset_coverage`, `onset_upper_shortfall_pct` and `onset_point_shortfall_pct`
+   (defined in `predictors/evaluate.py`).
+3. The H1 and H4 cells are clarified: the confirmatory family covers all feasible cells
+   **except** the pure step (`precursor_s = 0` and `rise_s = 0`). That cell stays an
+   explicit non-hypothesis (section 5). Cells with `rise_s > 0` are included.
+
+**Why.** A preliminary predictor evaluation (run `20261207T184035Z_predeval_s1000`,
+placeholder 13 s horizon) showed that a 60 s precursor ramp reaching 15% of the jump does
+not make the burst's *magnitude* forecastable. Forecast error on `burst_precursor` was
+indistinguishable from `burst_step`. A burst becomes forecastable when its rise is slower
+than the scaling lead time, so the rise time is the factor that determines whether
+prediction can help. Without it, the grid could not separate the contribution of
+forecasting from that of a wide upper bound. No policy results existed when this was decided.

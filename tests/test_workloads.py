@@ -5,6 +5,7 @@ from core.config import REPO_ROOT, load_config
 from workloads.generators import (
     TRACE_TYPES,
     TraceParams,
+    burst_onsets,
     generate_trace,
     load_trace,
     multi_burst_onsets,
@@ -64,6 +65,24 @@ def test_multi_burst_onsets_seeded_and_non_overlapping():
     span = p.rise_s + p.hold_s + p.precursor_s
     assert all(b - a >= span for a, b in zip(on1, on1[1:], strict=False))
     assert all(o + p.rise_s + p.hold_s <= p.duration_s for o in on1)
+
+
+def test_burst_onsets_match_trace():
+    p = params_from_config(CFG, "multi_burst", {"noise": 0.0})
+    df = generate_trace("multi_burst", p, 9)
+    ons = burst_onsets("multi_burst", p, 9)
+    assert [o for o, _ in ons] == multi_burst_onsets(p, np.random.default_rng(9))
+    for o, _ in ons:
+        assert df["rate"][o] == p.peak_rate and df["rate"][o - p.precursor_s - 1] == p.base_rate
+    assert burst_onsets("periodic", p, 0) == []
+    assert burst_onsets("burst", TraceParams(onset_s=7, rise_s=3), 0) == [(7, 3)]
+
+
+def test_rise_time_shape():
+    p = TraceParams(noise=0.0, onset_s=100, rise_s=10, hold_s=50, base_rate=0, peak_rate=1000)
+    r = generate_trace("burst", p, 0)["rate"].to_numpy()
+    assert r[99] == 0 and r[100] == pytest.approx(100) and r[109] == pytest.approx(1000)
+    assert np.all(r[110:160] == 1000) and r[160] == 0
 
 
 def test_save_load_roundtrip(tmp_path):

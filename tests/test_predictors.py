@@ -37,6 +37,17 @@ def test_linear_ar_learns_sinusoid_better_than_last_value():
     assert m_ar["mae"] < 0.1 * m_lv["mae"]
 
 
+def test_onset_metrics_step_is_missed_and_flat_is_nan():
+    x = np.full(400, 1000.0)
+    x[300:] = 5000.0
+    m = evaluate_on_trace(x, "last_value", {}, 10, 0.9, warmup_s=0, onsets=[(300, 0)])
+    # Every forecast targeting [300, 310) was issued before the step: point predicted 1000.
+    assert m["onset_point_shortfall_pct"] == pytest.approx(80.0)
+    assert m["onset_coverage"] == 0.0
+    flat = evaluate_on_trace(np.full(200, 5.0), "ewma", {}, 5, 0.9, warmup_s=0)
+    assert np.isnan(flat["onset_coverage"])
+
+
 def test_forecast_before_update_raises():
     with pytest.raises(RuntimeError):
         make_predictor("ewma").forecast(5)

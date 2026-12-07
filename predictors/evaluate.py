@@ -4,6 +4,17 @@ For each (trace variant, seed, predictor) the predictor is run online over the t
 at 1-second ticks. Every tick it forecasts ``horizon_s`` ahead, and the forecast is
 scored against the realised rate at the target time. Ticks before ``warmup_s``, and
 forecasts whose target lies past the end of the trace, are not scored.
+
+**Onset metrics.** Whole-trace averages are dominated by flat stretches, but the
+controller needs to be right around load increases. For each onset ``o`` with rise
+time ``r``, the *onset window* is the set of forecasts whose **target** time falls in
+``[o, o + r + H)``. Those are the forecasts that had to anticipate the increase,
+given a lead time of H. Over those forecasts we report:
+
+- ``onset_coverage``: the fraction whose interval contained the realised rate
+- ``onset_upper_shortfall_pct``: the mean of ``max(0, actual − upper) / actual``, i.e. how
+  far short capacity would fall if it were provisioned exactly at the upper bound
+- ``onset_point_shortfall_pct``: the same for the point forecast
 """
 
 from __future__ import annotations
@@ -19,7 +30,7 @@ import pandas as pd
 from core.config import make_run_id, write_run_metadata
 from core.interfaces import Observation
 from predictors import make_predictor
-from workloads.generators import generate_trace, params_from_config
+from workloads.generators import burst_onsets, generate_trace, params_from_config
 
 
 def obs_from_rate(t: float, rate: float) -> Observation:
@@ -37,8 +48,14 @@ def evaluate_on_trace(
     coverage: float,
     warmup_s: int,
     conformal_opts: dict[str, Any] | None = None,
+    onsets: list[tuple[int, int]] | None = None,
 ) -> dict[str, float]:
-    """Run one conformal-wrapped predictor over a 1 s trace and return its metrics."""
+    """Run one conformal-wrapped predictor over a 1 s trace and return its metrics.
+
+    ``onsets`` is a list of ``(onset_s, rise_s)`` pairs (see
+    :func:`workloads.generators.burst_onsets`). When given, onset-window metrics are
+    added; otherwise they are NaN.
+    """
     h = int(round(horizon_s))
     pred = make_predictor(
         predictor_name,
@@ -63,7 +80,26 @@ def evaluate_on_trace(
     cal = issue[calibrated[issue]]
     cal_actual = rates[cal + h]
     covered = (lower[cal] <= cal_actual) & (cal_actual <= upper[cal])
+
+    # Onset windows: forecasts issued at s with target s + h in [o, o + r + h).
+    on_issue = [
+        np.arange(max(warmup_s, o - h), min(n - h, o + r))
+        for o, r in (onsets or [])
+    ]
+    on_issue = [i for i in on_issue if len(i)]
+    onset_cov = onset_up = onset_pt = math.nan
+    if on_issue:
+        idx = np.concatenate(on_issue)
+        act = rates[idx + h]
+        pos = act >= 1.0
+        onset_cov = float(np.mean((lower[idx] <= act) & (act <= upper[idx])))
+        onset_up = float(np.mean(np.clip(act - upper[idx], 0, None)[pos] / act[pos]) * 100)
+        onset_pt = float(np.mean(np.clip(act - point[idx], 0, None)[pos] / act[pos]) * 100)
+
     return {
+        "onset_coverage": onset_cov,
+        "onset_upper_shortfall_pct": onset_up,
+        "onset_point_shortfall_pct": onset_pt,
         "mae": float(np.mean(np.abs(err))),
         "mape_pct": float(np.mean(np.abs(err[nz]) / actual[nz]) * 100) if nz.any() else math.nan,
         "coverage": float(np.mean(covered)) if len(cal) else math.nan,
@@ -77,6 +113,7 @@ def _job(args: tuple[dict[str, Any], dict[str, Any], int, dict[str, Any]]) -> li
     variant, trace_cfg, seed, cfg = args
     params = params_from_config(trace_cfg, variant["type"], variant.get("overrides"))
     rates = generate_trace(variant["type"], params, seed)["rate"].to_numpy()
+    onsets = burst_onsets(variant["type"], params, seed)
     rows = []
     for p in cfg["predictors"]:
         m = evaluate_on_trace(
@@ -87,6 +124,7 @@ def _job(args: tuple[dict[str, Any], dict[str, Any], int, dict[str, Any]]) -> li
             coverage=cfg["coverage"],
             warmup_s=cfg["warmup_s"],
             conformal_opts=cfg.get("conformal"),
+            onsets=onsets,
         )
         rows.append({"trace": variant["name"], "seed": seed, "predictor": p["label"], **m})
     return rows
@@ -110,7 +148,15 @@ def run_evaluation(
         run_dir, {"predictor_eval": cfg, "traces": trace_cfg}, seed=seeds[0], mode="predeval"
     )
     df.to_csv(run_dir / "per_run.csv", index=False)
-    metric_cols = ["mae", "mape_pct", "coverage", "mean_width"]
+    metric_cols = [
+        "mae",
+        "mape_pct",
+        "coverage",
+        "mean_width",
+        "onset_coverage",
+        "onset_upper_shortfall_pct",
+        "onset_point_shortfall_pct",
+    ]
     summary = (
         df.groupby(["trace", "predictor"], sort=False)[metric_cols]
         .agg(["mean", "std"])

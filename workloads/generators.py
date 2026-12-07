@@ -108,6 +108,22 @@ def multi_burst_onsets(p: TraceParams, rng: np.random.Generator) -> list[int]:
     return onsets
 
 
+def burst_onsets(kind: str, params: TraceParams, seed: int) -> list[tuple[int, int]]:
+    """Return ``(onset_s, rise_s)`` for each load increase in the trace.
+
+    ``burst`` and ``multi_burst`` give one entry per burst (``multi_burst`` uses the
+    same RNG draws as :func:`generate_trace`). ``ramp`` gives its ramp as one entry
+    with ``rise = ramp_s``. ``stable`` and ``periodic`` give no entries.
+    """
+    if kind == "burst":
+        return [(params.onset_s, params.rise_s)]
+    if kind == "multi_burst":
+        return [(o, params.rise_s) for o in multi_burst_onsets(params, np.random.default_rng(seed))]
+    if kind == "ramp":
+        return [(params.ramp_start_s, params.ramp_s)]
+    return []
+
+
 def generate_trace(kind: str, params: TraceParams, seed: int) -> pd.DataFrame:
     """Generate a SYNTHETIC rate trace with columns ``t`` (int s) and ``rate`` (eps, ≥ 0).
 
