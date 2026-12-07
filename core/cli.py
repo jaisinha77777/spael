@@ -82,7 +82,9 @@ def predict_eval(
 @app.command()
 def calibrate(config: Path = typer.Option(Path("configs/calibration.yaml"))) -> None:
     """Measure per-consumer capacity and startup/rebalance delays on real Kafka."""
-    _not_yet(5, "calibrate")
+    from calibration.calibrate import run_calibration
+
+    typer.echo(f"wrote {run_calibration(config)}")
 
 
 @sim_app.command("run")
@@ -101,8 +103,10 @@ def sim_sweep(config: Path, workers: int = typer.Option(8, help="Parallel proces
 
 @testbed_app.command("run")
 def testbed_run(config: Path) -> None:
-    """Run one experiment on the real Kafka testbed."""
-    _not_yet(5, "testbed run")
+    """Run every policy in the config on the real Kafka testbed (one after another)."""
+    from testbed.run import run_testbed
+
+    typer.echo(f"wrote {run_testbed(config)}")
 
 
 @report_app.command("build")

@@ -7,6 +7,7 @@ the run's raw metrics, so every reported number traces back to its inputs.
 
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import json
 import platform
@@ -47,6 +48,43 @@ def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str
             out[key] = deep_merge(out[key], value)
         else:
             out[key] = value
+    return out
+
+
+CALIBRATION_KEYS = {
+    "capacity_eps": ("capacity", "c_eps"),
+    "startup_delay_s": ("startup", "ready_s_mean"),
+    "rebalance_delay_s": ("rebalance", "duration_s_mean"),
+    "base_latency_ms": ("base_latency_ms", "value"),
+    "work_iterations": ("work", "iterations_per_event"),
+}
+
+
+def apply_calibration(
+    cfg: dict[str, Any], require: bool = False, path: str | Path | None = None
+) -> dict[str, Any]:
+    """Overlay measured values from ``calibration/results.json`` onto ``cfg['consumer']``.
+
+    The placeholders in ``configs/base.yaml`` are used only if no calibration file exists,
+    and then ``cfg['calibration']['applied']`` is False, so that is visible in
+    ``config.yaml`` of every run. With ``require=True`` a missing file is an error.
+    """
+    path = Path(path or cfg.get("consumer", {}).get("calibration_file",
+                                                    "calibration/results.json"))
+    if not path.is_absolute():
+        path = REPO_ROOT / path
+    out = copy.deepcopy(dict(cfg))
+    if not path.exists():
+        if require:
+            raise FileNotFoundError(f"{path} not found: run `aas calibrate` first")
+        out["calibration"] = {"applied": False}
+        return out
+    cal = json.loads(path.read_text(encoding="utf-8"))
+    for key, (section, field) in CALIBRATION_KEYS.items():
+        out["consumer"][key] = cal[section][field]
+    out["calibration"] = {"applied": True, "source": str(path.relative_to(REPO_ROOT)),
+                          "git_commit": cal.get("git_commit"),
+                          "created_utc": cal.get("created_utc")}
     return out
 
 

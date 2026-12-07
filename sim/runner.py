@@ -21,7 +21,13 @@ from typing import Any
 
 import pandas as pd
 
-from core.config import REPO_ROOT, load_config, make_run_id, write_run_metadata
+from core.config import (
+    REPO_ROOT,
+    apply_calibration,
+    load_config,
+    make_run_id,
+    write_run_metadata,
+)
 from core.control import ControlLoop
 from core.interfaces import Policy, Predictor
 from eval.metrics import run_metrics
@@ -124,7 +130,7 @@ def run_one(
 
 def run_experiment(config_path: str | Path, out_root: str | Path = "results") -> Path:
     """Run every policy in the config on its trace; write all outputs; return the run dir."""
-    cfg = load_config(config_path)
+    cfg = apply_calibration(load_config(config_path))
     trace_cfg = load_config(REPO_ROOT / "configs" / "traces.yaml")
     tr = cfg["trace"]
     seed = int(tr.get("seed", cfg["run"]["seed"]))

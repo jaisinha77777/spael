@@ -39,6 +39,8 @@ def test_forecast_scores_on_decision_rows():
 def test_run_experiment_end_to_end(tmp_path):
     cfg = {
         "extends": str((REPO_ROOT / "configs" / "base.yaml").as_posix()),
+        # Pin the placeholder system model so this test does not depend on calibration.
+        "consumer": {"calibration_file": "calibration/_does_not_exist.json"},
         "trace": {"type": "burst", "seed": 3,
                   "overrides": {"duration_s": 200, "onset_s": 100, "hold_s": 30,
                                 "precursor_s": 0}},

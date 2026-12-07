@@ -11,9 +11,14 @@ kafka:
 
 consumer:
   processing_cost_ms: 1.0      # simulated CPU busy-loop per event
-  capacity_eps: 1000           # PLACEHOLDER c: replaced by calibrated value
-  startup_delay_s: 5.0         # PLACEHOLDER: replaced by measured value
-  rebalance_delay_s: 3.0       # PLACEHOLDER: replaced by measured value
+  # The five values below are PLACEHOLDERS. core.config.apply_calibration overwrites them
+  # from calibration/results.json when that file exists (recorded in each run's config.yaml).
+  calibration_file: calibration/results.json
+  capacity_eps: 1000
+  startup_delay_s: 5.0
+  rebalance_delay_s: 3.0
+  base_latency_ms: 5.0
+  work_iterations: 0
   n_min: 1
 
 controller:
