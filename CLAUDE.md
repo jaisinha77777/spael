@@ -23,6 +23,12 @@ predictive autoscaling for Kafka consumer groups. The full build spec is in
 - Main partitions **P = 12**. Machine: 12 logical cores, 16 GB RAM, Windows 11 + Docker Desktop.
 - Burst peaks are set relative to the calibrated `C_max = P·c` (0.6, 0.9 and 1.3×).
 - Kubernetes/KEDA and real public traces are out of scope.
+- (2026-12-08) The proposed controller picks N only from the *useful sizes*, where group
+  capacity c·P/⌈P/N⌉ increases (P = 12 → 1, 2, 3, 4, 6, 12). The `−cap` ablation removes
+  this. Baselines keep the plain N ≤ P cap. See PREREGISTRATION D2. The testbed must
+  confirm this effect on real Kafka.
+- Controller parameters (α, β, γ, K, reactive thresholds) are untuned defaults until the
+  tuning step on seeds 2000–2009. The predictor (Holt) is provisional until calibration.
 
 ## Commands
 - `uv sync` installs dependencies (Python 3.12; extras: `--extra testbed`, `--extra gbm`)

@@ -1,4 +1,5 @@
-# Single-seed simulator run on a SYNTHETIC burst trace.
+# Single-seed simulator run on a SYNTHETIC burst trace: all baselines, the proposed
+# controller and its five ablations.
 extends: base.yaml
 
 trace:
@@ -9,3 +10,11 @@ trace:
 policies:
   - {name: static_base, kind: static, n: base}
   - {name: static_peak, kind: static, n: peak}
+  - {name: reactive, kind: reactive}
+  - {name: predictive_point, kind: predictive_point}
+  - {name: proposed, kind: proposed}
+  - {name: abl_no_uncertainty, kind: proposed, switches: {use_uncertainty: false}}
+  - {name: abl_no_lead_time, kind: proposed, switches: {use_lead_time: false}}
+  - {name: abl_no_cap, kind: proposed, switches: {cap_aware: false}}
+  - {name: abl_no_hysteresis, kind: proposed, switches: {use_hysteresis: false}}
+  - {name: abl_no_cost, kind: proposed, switches: {use_cost: false}}

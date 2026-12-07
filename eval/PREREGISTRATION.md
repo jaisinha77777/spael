@@ -147,3 +147,25 @@ indistinguishable from `burst_step`. A burst becomes forecastable when its rise 
 than the scaling lead time, so the rise time is the factor that determines whether
 prediction can help. Without it, the grid could not separate the contribution of
 forecasting from that of a wide upper bound. No policy results existed when this was decided.
+
+### D2 (2026-12-08): partition awareness includes useful group sizes; SLO penalty definition
+
+*Made after the Phase 3 simulator runs of static policies, and before any adaptive-policy run.*
+
+**What changed.**
+1. Contribution (c), "awareness of the Kafka partition cap", now means: N ≤ P, **and**
+   N is chosen only from the sizes at which group capacity increases. Under uniform keys
+   and any balanced assignor, N consumers on P partitions sustain `c·P/⌈P/N⌉`, so for P = 12
+   only N ∈ {1, 2, 3, 4, 6, 12} are useful. The `−cap` ablation removes both (naive
+   capacity N·c, no upper limit). H3 still applies to all cap-aware policies. The `−cap`
+   ablation is expected to violate it and is excluded from H3.
+2. The controller's SLO penalty is defined as `risk(N) + E[(D − cap(N))⁺]/c`: the violation
+   probability plus the expected unmet demand in consumers. Probability alone ties when
+   every candidate is overloaded, and the tie then picks the smallest N. This was found by
+   a unit test, not by looking at results.
+
+**Why.** (1) The Phase 3 simulator showed that N = 7–11 add cost but no capacity at P = 12. This
+is a property of Kafka partition assignment, not of the controller, and the testbed (Phase 5)
+must confirm it on real Kafka. The baselines are unchanged: `reactive` and `predictive_point`
+keep the plain N ≤ P cap, as HPA/KEDA do. (2) This is a correctness fix to the controller
+definition.

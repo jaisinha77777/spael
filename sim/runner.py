@@ -26,7 +26,11 @@ from core.control import ControlLoop
 from core.interfaces import Policy, Predictor
 from eval.metrics import run_metrics
 from eval.plots import plot_policy_comparison
+from policies.predictive import PredictivePointPolicy
+from policies.proposed import ProposedConfig, ProposedPolicy
+from policies.reactive import ReactivePolicy
 from policies.static import StaticPolicy
+from predictors import make_predictor
 from sim.engine import SimConfig, SimResult, Simulator, effective_capacity
 from workloads.generators import TraceParams, generate_trace, params_from_config
 
@@ -44,15 +48,49 @@ def build_policy(
 ) -> tuple[Policy, Predictor | None, float]:
     """Return ``(policy, predictor, horizon_s)`` for one policy spec."""
     P, c = cfg["kafka"]["partitions"], cfg["consumer"]["capacity_eps"]  # noqa: N806
+    cons, ctl = cfg["consumer"], cfg["controller"]
+    n_min = cons["n_min"]
+    n0 = consumers_for_rate(tp.base_rate, P, c)
     kind = spec["kind"]
     if kind == "static":
         n = spec["n"]
         if n == "base":
-            n = consumers_for_rate(tp.base_rate, P, c)
+            n = n0
         elif n == "peak":
             n = consumers_for_rate(tp.peak_rate, P, c)
-        return StaticPolicy(int(n), P, cfg["consumer"]["n_min"]), None, 0.0
-    raise ValueError(f"Unknown policy kind {kind!r} (more kinds arrive in Phase 4)")
+        return StaticPolicy(int(n), P, n_min), None, 0.0
+    if kind == "reactive":
+        params = {**cfg.get("reactive", {}), **spec.get("params", {})}
+        pol = ReactivePolicy(P, n_min, n0, cfg["slo"]["p95_latency_ms"], **params)
+        return pol, None, 0.0
+
+    lead = cons["startup_delay_s"] + cons["rebalance_delay_s"] + ctl["decision_interval_s"]
+    if kind == "predictive_point":
+        predictor = _make_predictor(cfg, lead)
+        return PredictivePointPolicy(P, n_min, c, lead), predictor, lead
+    if kind == "proposed":
+        pc = ProposedConfig(
+            partitions=P, capacity_eps=c, n_min=n_min,
+            decision_interval_s=ctl["decision_interval_s"],
+            startup_delay_s=cons["startup_delay_s"], rebalance_delay_s=cons["rebalance_delay_s"],
+            drain_window_s=ctl["drain_window_s"], hysteresis_k=ctl["hysteresis_k"],
+            alpha=ctl["cost"]["alpha"], beta=ctl["cost"]["beta"], gamma=ctl["cost"]["gamma"],
+            lag_tolerance_s=ctl.get("lag_tolerance_s", 0.1),
+            **spec.get("switches", {}),
+        )
+        pol = ProposedPolicy(pc, n0)
+        return pol, _make_predictor(cfg, pol.horizon_s), pol.horizon_s
+    raise ValueError(f"Unknown policy kind {kind!r}")
+
+
+def _make_predictor(cfg: dict[str, Any], horizon_s: float) -> Predictor:
+    """Conformal-wrapped predictor from ``cfg['predictor']``, calibrated at ``horizon_s``."""
+    p = cfg["predictor"]
+    return make_predictor(
+        p["name"], p.get("params", {}),
+        conformal={"horizon_s": horizon_s, "coverage": cfg["controller"]["coverage"],
+                   **p.get("conformal", {})},
+    )
 
 
 def run_one(
@@ -70,6 +108,8 @@ def run_one(
     sim_cfg = SimConfig(**{**sim_cfg.__dict__, "n_initial": n0})
     loop = ControlLoop(policy, predictor, cfg["controller"]["decision_interval_s"], horizon)
     res = Simulator(sim_cfg, rates, loop, seed=seed).run()
+    res.events.extend(getattr(policy, "events", []))  # e.g. PARTITION_CAP_HIT
+    res.events.sort(key=lambda e: e["t"])
     metrics = run_metrics(
         res,
         warmup_s=cfg["run"]["warmup_s"],
@@ -105,12 +145,18 @@ def run_experiment(config_path: str | Path, out_root: str | Path = "results") ->
         series[spec["name"]] = res.timeseries
         rows.append({"policy": spec["name"], **m})
     pd.DataFrame(rows).to_csv(run_dir / "summary.csv", index=False)
-    plot_policy_comparison(
-        series,
-        run_dir / "comparison.png",
-        title=f"{name}: {tr['type']} trace, seed {seed}, one run (not an aggregate)",
-        slo_ms=cfg["slo"]["p95_latency_ms"],
-        partitions=cfg["kafka"]["partitions"],
-        source=str(run_dir.as_posix()),
-    )
+    main = {k: v for k, v in series.items() if not k.startswith("abl_")}
+    abl = {k: v for k, v in series.items() if k.startswith("abl_") or k == "proposed"}
+    figures = [("comparison.png", main, "policies")]
+    if len(abl) > 1:
+        figures.append(("ablations.png", abl, "proposed vs ablations"))
+    for fname, group, what in figures:
+        plot_policy_comparison(
+            group,
+            run_dir / fname,
+            title=f"{name} ({what}): {tr['type']} trace, seed {seed}, one run (not an aggregate)",
+            slo_ms=cfg["slo"]["p95_latency_ms"],
+            partitions=cfg["kafka"]["partitions"],
+            source=str(run_dir.as_posix()),
+        )
     return run_dir

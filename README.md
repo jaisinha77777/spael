@@ -5,8 +5,14 @@ Research prototype (B.E. CSE – Data Science, RV College of Engineering).
 **Question:** can a Kafka consumer group add capacity *before* a burst arrives, so
 latency never starts to rise, without wasting resources?
 
-> Status: **Phase 3 (simulator) complete.** Only static baselines exist so far; the
-> autoscaling policies arrive in Phase 4. Policy results: `TODO: not yet measured`.
+> Status: **Phase 4 (policies + ablations) complete.** All policies run in the
+> simulator, with untuned parameters and an uncalibrated system model. Multi-seed policy
+> results: `TODO: not yet measured`.
+
+Policies (`policies/`): `static` (base- and peak-sized), `reactive` (HPA/KEDA-style),
+`predictive_point` (`ceil(λ̂(t+H)/c)`), and `proposed`. `proposed` has five ablation
+switches: `use_uncertainty`, `use_lead_time`, `cap_aware`, `use_hysteresis` and
+`use_cost`. Its docstring gives the decision rule step by step.
 
 ## Quickstart (implemented so far)
 

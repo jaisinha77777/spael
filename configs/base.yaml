@@ -21,10 +21,29 @@ controller:
   coverage: 0.9                # 1 - delta for conformal intervals
   hysteresis_k: 3
   drain_window_s: 30.0
-  cost:
-    alpha: 1.0                 # SLO-violation penalty weight
-    beta: 0.05                 # resource weight (per consumer)
-    gamma: 0.2                 # scaling-overhead weight (per |dN|)
+  lag_tolerance_s: 0.1         # "lag > 0" for hysteresis means lag above 0.1 s of input
+  cost:                        # J(N) = a*dt*risk + b*dt*N + g*rebalance_s*[N != N_now]
+    alpha: 1.0                 # per expected SLO-violation second
+    beta: 0.05                 # per consumer-second
+    gamma: 0.2                 # per second of rebalance stall
+  # Untuned defaults. PREREGISTRATION section 8: tuned on seeds 2000-2009 before the sweep.
+
+# Predictor used by predictive_point and proposed. PROVISIONAL: Holt had the smallest
+# onset shortfall in the preliminary predictor evaluation; the final choice is made after
+# calibration fixes the lead time (PREREGISTRATION section 4).
+predictor:
+  name: holt
+  params: {alpha: 0.5, beta: 0.1, phi: 0.98}
+  conformal: {window: 300, min_residuals: 30, aci_eta: 0.0}
+
+reactive:                      # HPA/KEDA-style baseline (untuned defaults)
+  lag_hi: 2000
+  theta: 0.8
+  u_lo: 0.4
+  u_target: 0.7
+  down_window: 3
+  cooldown_up_s: 15
+  cooldown_down_s: 60
 
 run:
   warmup_s: 60                 # excluded from all metrics

@@ -38,6 +38,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from core.capacity import effective_capacity, range_assignment  # noqa: F401 (re-export)
 from core.control import ControlLoop
 from core.interfaces import Observation
 
@@ -107,27 +108,6 @@ class SimResult:
     events: list[dict[str, Any]] = field(default_factory=list)
     """Scaling and rebalance log."""
     trace_end_s: int = 0
-
-
-def range_assignment(partitions: int, n: int) -> list[list[int]]:
-    """Kafka RangeAssignor for one topic: contiguous blocks, first ``P mod n`` get one extra."""
-    if n <= 0:
-        return []
-    owners = min(n, partitions)
-    base, extra = divmod(partitions, owners)
-    out, p = [], 0
-    for i in range(owners):
-        size = base + (1 if i < extra else 0)
-        out.append(list(range(p, p + size)))
-        p += size
-    return out
-
-
-def effective_capacity(partitions: int, n: int, c: float) -> float:
-    """Max sustainable group throughput under uniform keys and range assignment."""
-    if n <= 0:
-        return 0.0
-    return c * partitions / math.ceil(partitions / min(n, partitions))
 
 
 def waterfill(demands: list[float], budget: float) -> list[float]:
