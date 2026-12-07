@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "type": "burst",
+  "seed": 1,
+  "params": {
+    "duration_s": 1200,
+    "base_rate": 1200,
+    "peak_rate": 10800,
+    "noise": 0.05,
+    "onset_s": 600,
+    "hold_s": 180,
+    "rise_s": 0,
+    "precursor_s": 0,
+    "precursor_frac": 0.15,
+    "ramp_start_s": 300,
+    "ramp_s": 300,
+    "period_s": 600,
+    "first_onset_min_s": 120,
+    "mean_gap_s": 300.0
+  }
+}

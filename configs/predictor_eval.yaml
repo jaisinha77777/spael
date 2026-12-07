@@ -1,0 +1,27 @@
+# Predictor evaluation on SYNTHETIC traces (trace params come from configs/traces.yaml).
+# horizon_s = startup 5 + rebalance 3 + decision interval 5 = 13 s. These delays are
+# PLACEHOLDERS until Phase 5 calibration; the predictor used by the policies is chosen
+# only after re-running this with the measured lead time (PREREGISTRATION section 4).
+
+horizon_s: 13
+coverage: 0.9
+warmup_s: 60
+seeds: {start: 1000, count: 100}   # predictor-selection seeds 1000-1099
+conformal:
+  window: 300
+  min_residuals: 30
+  aci_eta: 0.0
+
+predictors:
+  - {label: last_value, name: last_value}
+  - {label: ewma, name: ewma, params: {alpha: 0.3}}
+  - {label: holt, name: holt, params: {alpha: 0.5, beta: 0.1, phi: 0.98}}
+  - {label: linear_ar, name: linear_ar, params: {k: 10, ridge: 1.0, window: 300}}
+
+traces:
+  - {name: stable, type: stable}
+  - {name: ramp, type: ramp}
+  - {name: burst_precursor, type: burst}
+  - {name: burst_step, type: burst, overrides: {precursor_s: 0}}
+  - {name: periodic, type: periodic}
+  - {name: multi_burst, type: multi_burst}

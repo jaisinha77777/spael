@@ -33,10 +33,50 @@ def _not_yet(phase: int, what: str) -> None:
 def trace_gen(
     type_: str = typer.Option(..., "--type", help="stable|ramp|burst|periodic|multi_burst"),
     seed: int = typer.Option(0, help="RNG seed."),
-    config: Path | None = typer.Option(None, help="Optional YAML with trace parameters."),
+    config: Path = typer.Option(Path("configs/traces.yaml"), help="Trace parameter YAML."),
+    precursor_s: int | None = typer.Option(
+        None, help="Override precursor length (burst/multi_burst); 0 = pure step."
+    ),
+    out_dir: Path = typer.Option(Path("workloads/traces"), help="Output directory."),
 ) -> None:
-    """Generate a seeded synthetic rate trace (CSV: t, rate)."""
-    _not_yet(2, "trace gen")
+    """Generate, save and plot a seeded SYNTHETIC rate trace (CSV: t, rate)."""
+    from core.config import load_config
+    from workloads.generators import (
+        generate_trace,
+        params_from_config,
+        plot_trace,
+        save_trace,
+    )
+
+    overrides = {} if precursor_s is None else {"precursor_s": precursor_s}
+    params = params_from_config(load_config(config), type_, overrides)
+    df = generate_trace(type_, params, seed)
+    csv_path = save_trace(df, type_, params, seed, out_dir)
+    png = plot_trace(df, f"{csv_path.stem} trace", csv_path.with_suffix(".png"))
+    typer.echo(f"wrote {csv_path} and {png}")
+
+
+predict_app = typer.Typer(help="Rate predictors.", no_args_is_help=True)
+app.add_typer(predict_app, name="predict")
+
+
+@predict_app.command("eval")
+def predict_eval(
+    config: Path = typer.Option(Path("configs/predictor_eval.yaml")),
+    traces: Path = typer.Option(Path("configs/traces.yaml")),
+    seeds: int | None = typer.Option(None, help="Override number of seeds."),
+    workers: int = typer.Option(4, help="Parallel processes."),
+    out_root: Path = typer.Option(Path("results")),
+) -> None:
+    """Evaluate predictors (MAE, MAPE, interval coverage and width) on SYNTHETIC traces."""
+    from core.config import load_config
+    from predictors.evaluate import run_evaluation
+
+    cfg = load_config(config)
+    if seeds is not None:
+        cfg["seeds"]["count"] = seeds
+    run_dir = run_evaluation(cfg, load_config(traces), out_root, workers=workers)
+    typer.echo(f"wrote {run_dir}")
 
 
 @app.command()

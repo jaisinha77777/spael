@@ -1,0 +1,34 @@
+# Default SYNTHETIC trace parameters.
+# Rates assume C_max = P*c = 12 x 1000 eps (PLACEHOLDER until Phase 5 calibration):
+#   base = 0.1*C_max, peak = 0.9*C_max (see eval/PREREGISTRATION.md section 2).
+# Each per-type block overrides `common`.
+
+common:
+  duration_s: 1200
+  base_rate: 1200
+  peak_rate: 10800
+  noise: 0.05
+
+stable: {}
+
+ramp:
+  ramp_start_s: 300
+  ramp_s: 300
+
+burst:
+  onset_s: 600
+  hold_s: 180
+  rise_s: 0
+  precursor_s: 60
+  precursor_frac: 0.15
+
+periodic:
+  period_s: 600
+
+multi_burst:
+  first_onset_min_s: 120
+  mean_gap_s: 240
+  hold_s: 60
+  rise_s: 0
+  precursor_s: 30
+  precursor_frac: 0.15
