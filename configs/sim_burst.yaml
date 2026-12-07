@@ -1,0 +1,11 @@
+# Single-seed simulator run on a SYNTHETIC burst trace.
+extends: base.yaml
+
+trace:
+  type: burst
+  seed: 1
+  overrides: {precursor_s: 0, rise_s: 30}
+
+policies:
+  - {name: static_base, kind: static, n: base}
+  - {name: static_peak, kind: static, n: peak}

@@ -5,8 +5,8 @@ Research prototype (B.E. CSE – Data Science, RV College of Engineering).
 **Question:** can a Kafka consumer group add capacity *before* a burst arrives, so
 latency never starts to rise, without wasting resources?
 
-> Status: **Phase 2 (workloads + predictors) complete.** No autoscaling experiments have
-> been run yet. Policy results: `TODO: not yet measured`.
+> Status: **Phase 3 (simulator) complete.** Only static baselines exist so far; the
+> autoscaling policies arrive in Phase 4. Policy results: `TODO: not yet measured`.
 
 ## Quickstart (implemented so far)
 
@@ -18,7 +18,16 @@ uv run aas trace gen --type multi_burst --seed 1
 
 # Predictor evaluation (MAE, MAPE, conformal coverage and width) -> results/<run_id>/
 uv run aas predict eval --workers 8
+
+# One simulator run: every policy in the config, one trace, one seed -> results/<run_id>/
+uv run aas sim run configs/sim_burst.yaml
 ```
+
+The simulator (`sim/engine.py`) is a fluid model with 0.1 s ticks: FIFO cohorts per
+partition, Kafka RangeAssignor partition assignment, startup delay, and eager
+(stop-the-world) rebalances on every membership change. Its docstring states every
+modelling assumption. With range assignment and uniform keys, the group's capacity is
+`c·P/⌈P/N⌉`. For P = 12 that means N = 7…11 give no more capacity than N = 6.
 
 Trace types: `stable`, `ramp`, `burst`, `periodic`, `multi_burst`. Defaults are in
 `configs/traces.yaml`. A burst with `precursor_s = 0` is a pure step: no forecaster can

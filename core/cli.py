@@ -87,8 +87,10 @@ def calibrate(config: Path = typer.Option(Path("configs/calibration.yaml"))) -> 
 
 @sim_app.command("run")
 def sim_run(config: Path) -> None:
-    """Run one simulator experiment from a YAML config."""
-    _not_yet(3, "sim run")
+    """Run one simulator experiment (all policies in the config, one trace, one seed)."""
+    from sim.runner import run_experiment
+
+    typer.echo(f"wrote {run_experiment(config)}")
 
 
 @sim_app.command("sweep")

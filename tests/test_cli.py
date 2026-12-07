@@ -13,5 +13,5 @@ def test_help():
 
 
 def test_unimplemented_command_fails_loudly():
-    result = runner.invoke(app, ["sim", "run", "configs/base.yaml"])
+    result = runner.invoke(app, ["report", "build", "results"])
     assert result.exit_code == 2
