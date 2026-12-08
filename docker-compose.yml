@@ -10,10 +10,12 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      # PLAINTEXT: from the Windows host. INTERNAL: from containers (the testbed runner).
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,INTERNAL://:19092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:19092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -27,6 +29,23 @@ services:
       interval: 5s
       timeout: 10s
       retries: 20
+
+  # Testbed runner (recommended for all testbed runs):
+  #   docker compose run --rm testbed aas calibrate
+  #   docker compose run --rm --service-ports testbed aas testbed run configs/tb_burst.yaml
+  testbed:
+    build: {context: ., dockerfile: Dockerfile.testbed}
+    image: aas-testbed
+    profiles: ["testbed"]
+    depends_on:
+      kafka: {condition: service_healthy}
+    environment:
+      AAS_BOOTSTRAP: kafka:19092
+    volumes:
+      - .:/app
+      - /app/.venv
+    ports:
+      - "8000:8000"
 
   # Live dashboard (optional): docker compose --profile monitoring up -d
   # Grafana: http://localhost:3000 (anonymous admin, local only). Prometheus: :9090.

@@ -5,6 +5,8 @@ calibration:
   settle_s: 8
   measure_s: 20
   c_guess: 1000
+  warmup_s: 60                             # JIT/cleanup warm-up after a broker restart
+  warmup_n: 4
   saturation_n: [1, 2, 4, 12]              # fits c and checks linearity
   sustain_n: [2, 3, 4, 5, 6, 8, 12]        # N = 5 and 8 test the range-assignment plateau
   sustain_fractions: [0.8, 0.95, 1.08, 1.25]  # of the range-model capacity c*P/ceil(P/N)

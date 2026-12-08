@@ -195,3 +195,24 @@ The same first calibration also showed that draining a backlog in every partitio
 reveal the range-assignment plateau, because every consumer stays busy. The useful-sizes
 effect (D2) is therefore tested with steady, uniform input at stepped rates
 (`calibration/calibrate.py`, step 2).
+
+### D4 (2026-12-08): testbed processes run inside the Docker VM, not on the Windows host
+
+*Made before any testbed policy run. No preregistered metric, hypothesis or threshold changes.*
+
+**What changed.** Producer, consumers, controller and collector run in a Linux container
+(`docker compose run testbed ...`, `Dockerfile.testbed`) on the same Docker network as the
+broker (listener `kafka:19092`). Calibration starts with 60 s of unmeasured load to warm up
+the broker. Every testbed timeseries records the VM's 1-minute load average (`loadavg_1m`).
+
+**Why.** In the first sleep-cost calibration (run `20261208T075507Z_calibration_s0`, run
+from Windows), p95 was about 1 s even at 80% load, while lag stayed small. Diagnostics showed
+the delay was added before messages reached the broker. Producer delivery latency from
+Windows at 3000 eps varied between runs from p50 8 ms / p95 101 ms to p50 958 ms /
+p95 3.5 s, while Kafka's own producer benchmark inside the broker container gave p50 6 ms /
+p95 34–59 ms at the same moment. The Windows→VM port forwarder and the Windows scheduler
+(other desktop applications using 2+ cores) cause these stalls. They are artifacts of the
+laptop setup, not Kafka behaviour, and they are invisible to lag. A cold broker (right after
+a restart) showed the same symptom inside the VM, hence the warm-up. Host load can still
+pause the whole VM; runs whose `loadavg_1m` is high are reported as such, never silently
+dropped.

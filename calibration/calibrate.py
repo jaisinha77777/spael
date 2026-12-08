@@ -297,6 +297,11 @@ def run_calibration(config_path: str | Path, out_root: str | Path = "results") -
     write_run_metadata(run_dir, cfg, seed=0, mode="calibration")
     logs = run_dir / "logs"
     _log(f"cost: {' '.join(cost)}")
+    if cal.get("warmup_s", 0) > 0:
+        _log(f"broker warm-up: {cal['warmup_s']} s of load (not measured)")
+        measure_sustainable(cal.get("warmup_n", 4), P, cal["c_guess"], cost, bootstrap, [0.5],
+                            int(cal["warmup_s"]), int(cal["warmup_s"]) // 2,
+                            cfg["slo"]["p95_latency_ms"], logs / "warmup")
 
     sat = []
     for n in cal["saturation_n"]:
@@ -331,6 +336,8 @@ def run_calibration(config_path: str | Path, out_root: str | Path = "results") -
          f"base latency {base_lat}")
 
     results = {
+        "loadavg_1m_at_end": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
+        "bootstrap": bootstrap,
         "created_utc": dt.datetime.now(dt.UTC).isoformat(),
         "git_commit": git_commit(),
         "run_dir": str(Path(run_dir).as_posix()),

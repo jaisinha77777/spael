@@ -83,11 +83,27 @@ To be completed as the project progresses. Already known: all traces are synthet
 runs on a single node, the capacity model is linear, partition skew is possible, and a burst
 with no precursor cannot be predicted by any forecaster.
 
+## Running the testbed (Mode B)
+
+Run all testbed commands **inside the Docker VM**, next to the broker. Run from Windows,
+traffic crosses Docker Desktop's port forwarder, which stalls for 1–3 s whenever the host is
+busy (see PREREGISTRATION D4).
+
+```bash
+docker compose up -d kafka
+docker compose --profile testbed build testbed          # once, or after dependency changes
+docker compose run --rm testbed aas calibrate           # writes calibration/results.json
+docker compose run --rm --service-ports testbed aas testbed run configs/tb_burst.yaml
+```
+
+The repository is mounted at `/app`, so results land in `results/` as usual. Close heavy
+desktop applications during runs. The VM load average is logged per second (`loadavg_1m`).
+
 ## Live dashboard (optional)
 
 ```bash
 docker compose --profile monitoring up -d   # Kafka + Prometheus + Grafana
-uv run aas testbed run configs/tb_burst.yaml
+docker compose run --rm --service-ports testbed aas testbed run configs/tb_burst.yaml
 ```
 
 Open <http://localhost:3000>. The *Kafka autoscaling testbed (SYNTHETIC load)* dashboard

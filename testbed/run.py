@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import subprocess
 import sys
 import time
@@ -60,6 +61,17 @@ from workloads.generators import generate_trace
 def _wait_until(t: float) -> None:
     while (d := t - time.time()) > 0:
         time.sleep(min(d, 0.05))
+
+
+def _loadavg() -> float:
+    """1-minute load average of the machine running the testbed (NaN where unsupported).
+
+    Inside the Docker VM this flags runs disturbed by other load on the host.
+    """
+    try:
+        return float(os.getloadavg()[0])
+    except (AttributeError, OSError):
+        return float("nan")
 
 
 def run_policy(
@@ -168,7 +180,7 @@ def run_policy(
                 "fc_point": fc.point if fc else math.nan,
                 "fc_lower": fc.lower if fc else math.nan,
                 "fc_upper": fc.upper if fc else math.nan,
-                "cpu_pct": cpu, "mem_mb": mem,
+                "cpu_pct": cpu, "mem_mb": mem, "loadavg_1m": _loadavg(),
             })
             exporter.publish(rows[-1])
             s += 1

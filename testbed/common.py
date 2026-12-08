@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import socket
 import struct
 import time
@@ -11,7 +12,8 @@ from typing import Any
 
 import numpy as np
 
-DEFAULT_BOOTSTRAP = "localhost:9092"
+# Containers on the compose network set AAS_BOOTSTRAP=kafka:19092 (see docker-compose.yml).
+DEFAULT_BOOTSTRAP = os.environ.get("AAS_BOOTSTRAP", "localhost:9092")
 
 MSG = struct.Struct("<dq")
 """Message value: produce wall-clock timestamp (s, float64) and sequence number."""
