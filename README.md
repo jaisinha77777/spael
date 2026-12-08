@@ -82,3 +82,19 @@ The SLO, metrics, hypotheses and statistical tests are fixed in
 To be completed as the project progresses. Already known: all traces are synthetic, Kafka
 runs on a single node, the capacity model is linear, partition skew is possible, and a burst
 with no precursor cannot be predicted by any forecaster.
+
+## Live dashboard (optional)
+
+```bash
+docker compose --profile monitoring up -d   # Kafka + Prometheus + Grafana
+uv run aas testbed run configs/tb_burst.yaml
+```
+
+Open <http://localhost:3000>. The *Kafka autoscaling testbed (SYNTHETIC load)* dashboard
+opens by default (anonymous local access, no login). During a testbed run, `testbed/exporter.py`
+serves the same per-second values written to `timeseries.parquet` on port 8000, and Prometheus
+scrapes them every second. Panels: input rate with the forecast interval, consumers
+(joined/starting/target vs P), lag, p50/p95/p99 latency against the SLO, SLO-violation
+seconds, and consumer CPU/memory. Filter by run and policy at the top. To change panels,
+edit `scripts/build_grafana_dashboard.py` and rerun it. The dashboard is for watching runs;
+reported numbers always come from the files in `results/`.

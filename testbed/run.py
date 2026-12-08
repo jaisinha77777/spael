@@ -45,6 +45,7 @@ from policies.static import StaticPolicy
 from sim.engine import SimResult
 from sim.runner import build_policy, consumers_for_rate, resolve_trace_params
 from testbed.common import DEFAULT_BOOTSTRAP, bin_center_ms, hist_quantile
+from testbed.exporter import Exporter
 from testbed.infra import (
     Collector,
     LagReader,
@@ -86,6 +87,7 @@ def run_policy(
     n0 = policy.n if isinstance(policy, StaticPolicy) else consumers_for_rate(
         tp.base_rate, P, c)
     loop = ControlLoop(policy, predictor, cfg["controller"]["decision_interval_s"], horizon)
+    exporter = Exporter(tb.get("metrics_port", 8000), run_dir.parent.name, spec["name"], P, slo)
 
     col = Collector()
     scaler = Scaler(["--bootstrap", bootstrap, "--topic", topic, "--group", group,
@@ -168,6 +170,7 @@ def run_policy(
                 "fc_upper": fc.upper if fc else math.nan,
                 "cpu_pct": cpu, "mem_mb": mem,
             })
+            exporter.publish(rows[-1])
             s += 1
             if s >= T and (lag == 0 or s >= T + drain_max):
                 break

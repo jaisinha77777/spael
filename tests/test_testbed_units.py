@@ -72,3 +72,21 @@ def test_apply_calibration(tmp_path):
     assert out["consumer"]["work_iterations"] == 8000
     assert out["calibration"]["applied"] is True
     assert cfg["consumer"]["capacity_eps"] == 1000  # input not mutated
+
+
+def test_exporter_publishes_logged_row():
+    import socket
+    import urllib.request
+
+    from testbed.exporter import Exporter
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    ex = Exporter(port, run="r1", policy="proposed", partitions=12, slo_ms=500)
+    assert ex.enabled
+    ex.publish({"input_rate": 1234.0, "lag": 7, "p95_ms": float("nan"), "active": 3})
+    body = urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=5).read().decode()
+    assert 'aas_input_rate{policy="proposed",run="r1"} 1234.0' in body
+    assert 'aas_partitions{policy="proposed",run="r1"} 12.0' in body
+    assert 'aas_p95_ms{policy="proposed",run="r1"}' not in body  # NaN skipped, never set
