@@ -4,6 +4,7 @@ services:
   kafka:
     image: apache/kafka:3.9.0
     container_name: aas-kafka
+    restart: unless-stopped
     ports:
       - "9092:9092"
     environment:
