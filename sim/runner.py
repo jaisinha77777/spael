@@ -128,13 +128,29 @@ def run_one(
     return res, metrics
 
 
+def resolve_trace_params(cfg: dict[str, Any], tr: dict[str, Any]) -> TraceParams:
+    """Trace params from ``configs/traces.yaml`` + overrides, with optional relative sizing.
+
+    ``tr['relative'] = {base: 0.1, peak: 0.9}`` sets ``base_rate`` and ``peak_rate`` as
+    fractions of ``C_max = P · c``, using the (calibrated) ``c`` in ``cfg``, as
+    PREREGISTRATION section 2 specifies.
+    """
+    trace_cfg = load_config(REPO_ROOT / "configs" / "traces.yaml")
+    overrides = dict(tr.get("overrides") or {})
+    rel = tr.get("relative")
+    if rel:
+        c_max = cfg["kafka"]["partitions"] * cfg["consumer"]["capacity_eps"]
+        overrides["base_rate"] = rel["base"] * c_max
+        overrides["peak_rate"] = rel["peak"] * c_max
+    return params_from_config(trace_cfg, tr["type"], overrides)
+
+
 def run_experiment(config_path: str | Path, out_root: str | Path = "results") -> Path:
     """Run every policy in the config on its trace; write all outputs; return the run dir."""
     cfg = apply_calibration(load_config(config_path))
-    trace_cfg = load_config(REPO_ROOT / "configs" / "traces.yaml")
     tr = cfg["trace"]
     seed = int(tr.get("seed", cfg["run"]["seed"]))
-    tp = params_from_config(trace_cfg, tr["type"], tr.get("overrides"))
+    tp = resolve_trace_params(cfg, tr)
     name = Path(config_path).stem
     run_dir = Path(out_root) / make_run_id(name, seed)
     write_run_metadata(run_dir, {**cfg, "resolved_trace_params": tp.__dict__}, seed, mode="sim")

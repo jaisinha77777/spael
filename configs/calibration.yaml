@@ -1,15 +1,18 @@
-# Testbed calibration (aas calibrate). N = 5 and N = 8 are included to test the
-# range-assignment plateau directly (expected to equal N = 4 and N = 6).
+# Testbed calibration (aas calibrate). See calibration/calibrate.py for the method.
 extends: base.yaml
 
 calibration:
-  n_values: [1, 2, 3, 4, 5, 6, 8, 12]
   settle_s: 8
   measure_s: 20
   c_guess: 1000
+  saturation_n: [1, 2, 4, 12]              # fits c and checks linearity
+  sustain_n: [2, 3, 4, 5, 6, 8, 12]        # N = 5 and 8 test the range-assignment plateau
+  sustain_fractions: [0.8, 0.95, 1.08, 1.25]  # of the range-model capacity c*P/ceil(P/N)
+  level_s: 25
+  eval_s: 15
   delays:
     n0: 4
-    rate_eps: 1500          # below the capacity of the smallest N used (2)
+    rate_frac: 0.5          # of the capacity of the smallest N in the sequence
     warm_s: 15
     gap_s: 20
     targets: [5, 4, 6, 4, 3, 4, 6, 4, 5, 4, 2, 4]   # 12 actions: joins and leaves

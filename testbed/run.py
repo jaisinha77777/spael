@@ -29,6 +29,7 @@ import numpy as np
 import pandas as pd
 import psutil
 
+from calibration.calibrate import cost_args
 from core.config import (
     REPO_ROOT,
     apply_calibration,
@@ -42,7 +43,7 @@ from eval.metrics import run_metrics
 from eval.plots import plot_policy_comparison
 from policies.static import StaticPolicy
 from sim.engine import SimResult
-from sim.runner import build_policy, consumers_for_rate
+from sim.runner import build_policy, consumers_for_rate, resolve_trace_params
 from testbed.common import DEFAULT_BOOTSTRAP, bin_center_ms, hist_quantile
 from testbed.infra import (
     Collector,
@@ -52,7 +53,7 @@ from testbed.infra import (
     rebalance_episodes,
     startup_delays,
 )
-from workloads.generators import generate_trace, params_from_config
+from workloads.generators import generate_trace
 
 
 def _wait_until(t: float) -> None:
@@ -72,7 +73,6 @@ def run_policy(
     slo = cfg["slo"]["p95_latency_ms"]
     collect_delay = tb.get("collect_delay_s", 0.6)
     warm_timeout = tb.get("join_timeout_s", 60)
-    iters = int(cfg["consumer"]["work_iterations"])
 
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "logs").mkdir(exist_ok=True)
@@ -89,7 +89,8 @@ def run_policy(
 
     col = Collector()
     scaler = Scaler(["--bootstrap", bootstrap, "--topic", topic, "--group", group,
-                     "--iters", str(iters), "--port", str(col.port)], run_dir / "logs")
+                     *cost_args(cfg["consumer"]), "--port", str(col.port)],
+                    run_dir / "logs")
     lag_reader = LagReader(bootstrap, topic, group, P)
     procs: dict[int, psutil.Process] = {}
     rows: list[dict[str, Any]] = []
@@ -222,10 +223,9 @@ def _mean(xs: list[float | None]) -> float:
 def run_testbed(config_path: str | Path, out_root: str | Path = "results") -> Path:
     """Run every policy in the config on the testbed, one after another."""
     cfg = apply_calibration(load_config(config_path), require=True)
-    trace_cfg = load_config(REPO_ROOT / "configs" / "traces.yaml")
     tr = cfg["trace"]
     seed = int(tr.get("seed", cfg["run"]["seed"]))
-    tp = params_from_config(trace_cfg, tr["type"], tr.get("overrides"))
+    tp = resolve_trace_params(cfg, tr)
     rates = generate_trace(tr["type"], tp, seed)["rate"].to_numpy()
     run_dir = Path(out_root) / make_run_id(Path(config_path).stem, seed)
     write_run_metadata(run_dir, {**cfg, "resolved_trace_params": tp.__dict__}, seed,

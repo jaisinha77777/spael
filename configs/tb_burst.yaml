@@ -1,0 +1,17 @@
+# Testbed (real Kafka) burst run. SYNTHETIC trace, shortened to 600 s for wall-clock
+# reasons (each policy runs in real time). Peak and base are relative to the calibrated
+# C_max = P*c (PREREGISTRATION section 2).
+extends: base.yaml
+
+trace:
+  type: burst
+  seed: 100
+  relative: {base: 0.1, peak: 0.6}
+  overrides: {duration_s: 600, onset_s: 300, hold_s: 120, precursor_s: 0, rise_s: 30}
+
+testbed:
+  collect_delay_s: 0.6
+  settle_s: 3.0
+
+policies:
+  - {name: proposed, kind: proposed}

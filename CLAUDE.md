@@ -19,7 +19,8 @@ predictive autoscaling for Kafka consumer groups. The full build spec is in
 
 ## Decisions fixed with the user (2026-12-07)
 - SLO: p95 end-to-end latency ≤ **500 ms** (1 s windows). Frozen in `eval/PREREGISTRATION.md`.
-- Per-event processing cost: **~1 ms CPU busy-loop**, so c ≈ 1,000 eps (to be calibrated).
+- Per-event processing cost: **1 ms sleep (I/O-like)** since 2026-12-08 (PREREGISTRATION D3;
+  the CPU busy-loop was not consistent on this hybrid-core laptop). c ≈ 1,000 eps, calibrated.
 - Main partitions **P = 12**. Machine: 12 logical cores, 16 GB RAM, Windows 11 + Docker Desktop.
 - Burst peaks are set relative to the calibrated `C_max = P·c` (0.6, 0.9 and 1.3×).
 - Kubernetes/KEDA and real public traces are out of scope.

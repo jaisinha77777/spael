@@ -169,3 +169,29 @@ is a property of Kafka partition assignment, not of the controller, and the test
 must confirm it on real Kafka. The baselines are unchanged: `reactive` and `predictive_point`
 keep the plain N ≤ P cap, as HPA/KEDA do. (2) This is a correctness fix to the controller
 definition.
+
+
+### D3 (2026-12-08): per-event processing cost becomes a 1 ms sleep (I/O-like), not a CPU busy-loop
+
+*Decided by the project owner after the first testbed calibration, and before any testbed
+policy run.*
+
+**What changed.** Testbed consumers simulate the 1 ms per-event cost with a sleep (a virtual
+"busy until" clock: 1 ms per event, sleeping whenever it runs ahead of wall time) instead of
+a CPU busy-loop. The CPU mode remains available (`consumer.cost_mode: cpu`).
+
+**Why.** The first calibration (run `20261207T205729Z_calibration_s0`, kept as
+`calibration/results_cpu_busyloop_20261207.json`) showed that this host (Intel i5-13420H, a
+hybrid 4 P-core + 4 E-core laptop CPU shared with the Docker VM) cannot sustain a CPU-bound
+workload consistently. Per-consumer throughput fell from 527 eps (N = 2) to 134 eps
+(N = 12), total throughput peaked at about 1.8k eps at N = 6, and the work-loop speed
+varied 2.6x between an idle and a busy machine. With that much contention the testbed would
+measure laptop thermals and core scheduling, not Kafka scaling behaviour. A sleep-based cost
+keeps per-consumer capacity independent of host load, so the testbed validates what the
+simulator models: rebalances, lag, partition assignment and delays. This narrows external
+validity to I/O-bound processing, which is reported as a limitation.
+
+The same first calibration also showed that draining a backlog in every partition cannot
+reveal the range-assignment plateau, because every consumer stays busy. The useful-sizes
+effect (D2) is therefore tested with steady, uniform input at stepped rates
+(`calibration/calibrate.py`, step 2).

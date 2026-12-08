@@ -1,9 +1,18 @@
 """One testbed consumer process (``python -m testbed.consumer ...``).
 
-It joins the consumer group and, for every message, runs the calibrated CPU work and
-then records end-to-end latency ``now − produce_timestamp`` in a per-wall-second
-histogram. Each finished second is sent to the collector over UDP. Assignment and
-revocation callbacks are reported as events.
+It joins the consumer group and, for every message, applies the processing cost and
+then records end-to-end latency ``completion − produce_timestamp`` in a per-wall-second
+histogram.
+
+**Cost modes.** ``sleep`` (default, I/O-like): each event advances a virtual
+``busy_until`` clock by ``cost_ms``, and the process sleeps whenever that clock is more
+than 4 ms ahead of wall time. Throughput is therefore capped at ``1000 / cost_ms`` eps
+per consumer, the event's completion time is ``busy_until``, and the coarse sleep
+resolution on Windows does not distort it. ``cpu``: runs ``burn(iters)`` per event and
+completes at wall time (CPU-bound; see PREREGISTRATION D3 for why it is not the default).
+
+Each finished second is sent to the collector over UDP. Assignment and revocation
+callbacks are reported as events.
 
 **Graceful stop:** closing the process's stdin (EOF) makes it call ``close()``, which
 leaves the group immediately and triggers a rebalance, as a real scale-down does.
@@ -29,7 +38,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--bootstrap", required=True)
     ap.add_argument("--topic", required=True)
     ap.add_argument("--group", required=True)
-    ap.add_argument("--iters", type=int, required=True, help="burn() iterations per event")
+    ap.add_argument("--cost-mode", choices=["sleep", "cpu"], default="sleep")
+    ap.add_argument("--cost-ms", type=float, default=1.0)
+    ap.add_argument("--iters", type=int, default=0, help="burn() iterations (cpu mode)")
     ap.add_argument("--port", type=int, required=True, help="collector UDP port")
     ap.add_argument("--batch", type=int, default=100)
     a = ap.parse_args(argv)
@@ -68,6 +79,7 @@ def main(argv: list[str] | None = None) -> None:
 
     hist: dict[int, int] = defaultdict(int)
     count, cur = 0, int(time.time())
+    sleep_mode, cost_s, busy_until = a.cost_mode == "sleep", a.cost_ms / 1000.0, 0.0
 
     def flush(sec: int) -> None:
         nonlocal count
@@ -81,14 +93,21 @@ def main(argv: list[str] | None = None) -> None:
         for m in msgs:
             if m.error():
                 continue
-            burn(a.iters)
-            now = time.time()
-            sec = int(now)
+            if sleep_mode:
+                busy_until = max(busy_until, time.time()) + cost_s
+                ahead = busy_until - time.time()
+                if ahead > 0.004:
+                    time.sleep(ahead)
+                done_at = busy_until
+            else:
+                burn(a.iters)
+                done_at = time.time()
+            sec = int(done_at)
             if sec != cur:
                 flush(cur)
                 cur = sec
             produced, _ = MSG.unpack(m.value())
-            hist[lat_bin((now - produced) * 1000.0)] += 1
+            hist[lat_bin((done_at - produced) * 1000.0)] += 1
             count += 1
         now_sec = int(time.time())
         if now_sec != cur:

@@ -81,7 +81,9 @@ def apply_calibration(
         return out
     cal = json.loads(path.read_text(encoding="utf-8"))
     for key, (section, field) in CALIBRATION_KEYS.items():
-        out["consumer"][key] = cal[section][field]
+        value = cal.get(section, {}).get(field)
+        if value is not None:
+            out["consumer"][key] = value
     out["calibration"] = {"applied": True, "source": str(path.relative_to(REPO_ROOT)),
                           "git_commit": cal.get("git_commit"),
                           "created_utc": cal.get("created_utc")}

@@ -10,8 +10,9 @@ kafka:
   topic: events
 
 consumer:
-  processing_cost_ms: 1.0      # simulated CPU busy-loop per event
-  # The five values below are PLACEHOLDERS. core.config.apply_calibration overwrites them
+  processing_cost_ms: 1.0      # simulated processing cost per event
+  cost_mode: sleep             # I/O-like (PREREGISTRATION D3); 'cpu' = busy-loop
+  # The values below are PLACEHOLDERS. core.config.apply_calibration overwrites them
   # from calibration/results.json when that file exists (recorded in each run's config.yaml).
   calibration_file: calibration/results.json
   capacity_eps: 1000
